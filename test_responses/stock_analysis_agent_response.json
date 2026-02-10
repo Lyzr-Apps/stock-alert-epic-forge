@@ -1,0 +1,59 @@
+{
+  "agent_name": "Stock Analysis Agent",
+  "agent_id": "698b6c6ad67f55d81e5a59ca",
+  "test_input": "Analyze the following stocks for my morning portfolio report: AAPL, MSFT, GOOGL, TSLA, AMZN. Provide current price analysis, trend analysis, key metrics, and buy/hold/sell recommendations for each stock. Format the analysis as a comprehensive morning report.",
+  "response": {
+    "raw_text": "litellm.BadRequestError: LLM Provider NOT provided. Pass in the LLM provider you are trying to call. You passed model=sonar-pro\n Pass model as E.g. For 'Huggingface' inference endpoints pass in `completion(model='huggingface/starcoder',..)` Learn more: https://docs.litellm.ai/docs/providers",
+    "error_type": "provider_routing",
+    "error_source": "litellm"
+  },
+  "field_types": {
+    "raw_text": "string",
+    "error_type": "string",
+    "error_source": "string"
+  },
+  "expected_response_schema": {
+    "status": "string (success|error)",
+    "result": {
+      "response": "string - The full text analysis report with stock data, trends, metrics, and recommendations",
+      "action_taken": "string (optional) - Description of actions taken (e.g., email sent)",
+      "data": "object (optional) - Structured stock data if returned separately from text",
+      "suggestions": "array of strings (optional) - Follow-up suggestions"
+    },
+    "metadata": {
+      "agent_name": "string - 'Stock Analysis Agent'",
+      "timestamp": "string - ISO 8601 timestamp"
+    }
+  },
+  "expected_field_types": {
+    "result.response": "string",
+    "result.action_taken": "string",
+    "result.data": "object",
+    "result.suggestions": "array",
+    "metadata.agent_name": "string",
+    "metadata.timestamp": "string"
+  },
+  "status": "failed",
+  "failure_reason": "Model routing error - litellm requires 'perplexity/sonar-pro' prefix but agent is configured with 'sonar-pro'",
+  "suggested_fix": "Update the agent's model field from 'sonar-pro' to 'perplexity/sonar-pro' in the agent configuration. The provider_id is set to 'perplexity' but litellm needs the provider prefix on the model name itself.",
+  "ui_generator_notes": {
+    "agent_type": "TEXT",
+    "provider": "perplexity",
+    "model": "sonar-pro",
+    "has_web_search": true,
+    "has_citations": true,
+    "response_format": "The agent returns a text-based analysis report. When working correctly, the response.result.response field will contain a comprehensive markdown-formatted stock analysis report. Perplexity sonar-pro includes web citations in its responses.",
+    "expected_content_sections": [
+      "Market Overview / Summary",
+      "Individual Stock Analysis (AAPL, MSFT, GOOGL, TSLA, AMZN)",
+      "Current Price Data",
+      "Trend Analysis",
+      "Key Metrics (P/E ratio, market cap, volume, etc.)",
+      "Buy/Hold/Sell Recommendations",
+      "Citations / Sources"
+    ],
+    "tool_integrations": ["GMAIL_SEND_EMAIL"],
+    "rendering_recommendation": "Render result.response as markdown. Parse for stock ticker symbols, price data, and recommendation keywords (Buy/Hold/Sell) for highlighting. Citations from Perplexity will appear as numbered references in the text."
+  },
+  "timestamp": "2026-02-10T17:37:00.000Z"
+}

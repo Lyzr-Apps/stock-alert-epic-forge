@@ -1,0 +1,93 @@
+{
+  "workflow": {
+    "name": "Stock Analysis Workflow",
+    "description": "Daily automated stock market analysis with email report delivery",
+    "created_at": "2026-02-10T17:35:00Z"
+  },
+  "agents": [
+    {
+      "agent_id": "698b6c6ad67f55d81e5a59ca",
+      "name": "Stock Analysis Agent",
+      "description": "Fetches real-time stock prices, market trends, and news for configured stocks; analyzes performance metrics, calculates key indicators, generates insights and recommendations; compiles comprehensive morning report and delivers via email",
+      "agent_role": "Expert Stock Market Analyst and Portfolio Advisor",
+      "agent_goal": "Fetch real-time stock market data, analyze portfolio stocks for price movements, volume changes, news sentiment, and technical indicators, then compile comprehensive analysis reports with actionable insights and deliver them via email",
+      "provider_id": "perplexity",
+      "model": "sonar-pro",
+      "temperature": 0.3,
+      "top_p": 1,
+      "agent_type": "TEXT",
+      "capabilities": {
+        "built_in_web_search": true,
+        "image_output": false,
+        "voice": false,
+        "file_output": false
+      },
+      "tool_configs": [
+        {
+          "tool_name": "gmail",
+          "tool_source": "composio",
+          "action_names": ["GMAIL_SEND_EMAIL"],
+          "persist_auth": true
+        }
+      ],
+      "managed_agents": [],
+      "response_schema_file": "response_schemas/stock_analysis_agent_response.json"
+    }
+  ],
+  "schedules": [
+    {
+      "schedule_id": "698b6c77ebe6fd87d1dcc0ce",
+      "agent_id": "698b6c6ad67f55d81e5a59ca",
+      "agent_name": "Stock Analysis Agent",
+      "cron_expression": "0 7 * * *",
+      "timezone": "America/New_York",
+      "message": "Run the daily stock analysis for all configured portfolio stocks. Analyze price movements, volume, news, and technical indicators. Generate a comprehensive morning report and send it via email.",
+      "is_active": true,
+      "next_run_time": "2026-02-11T07:00:00-05:00",
+      "max_retries": 2,
+      "retry_delay": 300
+    }
+  ],
+  "knowledge_bases": [],
+  "workflow_nodes": {
+    "input_node": {
+      "id": "input_node",
+      "type": "Input",
+      "label": "Scheduled Trigger (Daily 7:00 AM EST)"
+    },
+    "stock_analysis_agent": {
+      "id": "stock_analysis_agent",
+      "type": "Agent",
+      "label": "Stock Analysis Agent",
+      "agent_id": "698b6c6ad67f55d81e5a59ca"
+    },
+    "scheduler_node": {
+      "id": "scheduler_node",
+      "type": "Agent",
+      "label": "Scheduled: Daily at 7:00 AM EST",
+      "schedule_id": "698b6c77ebe6fd87d1dcc0ce"
+    },
+    "output_node": {
+      "id": "output_node",
+      "type": "Output",
+      "label": "Email Report Delivered"
+    }
+  },
+  "test_results": {
+    "tested_at": "2026-02-10T17:37:00.000Z",
+    "agents_tested": 1,
+    "agents_passed": 0,
+    "agents_failed": 1,
+    "results": [
+      {
+        "agent_name": "Stock Analysis Agent",
+        "agent_id": "698b6c6ad67f55d81e5a59ca",
+        "status": "failed",
+        "failure_reason": "Model routing error - litellm requires 'perplexity/sonar-pro' prefix but agent is configured with bare 'sonar-pro'",
+        "suggested_fix": "Update the agent's model field from 'sonar-pro' to 'perplexity/sonar-pro'",
+        "test_response_file": "test_responses/stock_analysis_agent_response.json",
+        "response_schema_file": "response_schemas/stock_analysis_agent_response.json"
+      }
+    ]
+  }
+}
