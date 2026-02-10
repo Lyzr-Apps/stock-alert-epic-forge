@@ -8,6 +8,8 @@ import {
   pauseSchedule,
   resumeSchedule,
   triggerScheduleNow,
+  createSchedule,
+  deleteSchedule,
   cronToHuman,
   type Schedule,
   type ExecutionLog,
@@ -34,11 +36,12 @@ import {
   X,
   Check,
   ArrowRight,
+  Pencil,
 } from 'lucide-react'
 import { copyToClipboard } from '@/lib/clipboard'
 
 const AGENT_ID = '698b6c6ad67f55d81e5a59ca'
-const SCHEDULE_ID = '698b6c77ebe6fd87d1dcc0ce'
+const SCHEDULE_ID = '698b751eebe6fd87d1dcc0d0'
 
 const DEFAULT_STOCKS = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'TSLA']
 
@@ -69,6 +72,22 @@ const LS_STOCKS_KEY = 'stock_analysis_stocks'
 const LS_EMAIL_KEY = 'stock_analysis_email'
 const LS_HISTORY_KEY = 'stock_analysis_history'
 const LS_LATEST_KEY = 'stock_analysis_latest'
+const LS_SCHEDULE_ID_KEY = 'stock_analysis_schedule_id'
+
+const TIMEZONE_OPTIONS = [
+  'Asia/Kolkata',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'Europe/London',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'Asia/Tokyo',
+  'Asia/Shanghai',
+  'Australia/Sydney',
+  'Pacific/Auckland',
+]
 
 interface AnalysisRecord {
   id: string
@@ -358,7 +377,7 @@ function DashboardScreen({
   statusMsg: string
 }) {
   const displayAnalysis = useSample ? SAMPLE_ANALYSIS : latestAnalysis
-  const displayDate = useSample ? 'Feb 10, 2026 07:00 AM' : latestDate
+  const displayDate = useSample ? 'Feb 10, 2026 11:50 PM' : latestDate
   const displayStocks = stocks.length > 0 ? stocks : DEFAULT_STOCKS
   const [copiedReport, setCopiedReport] = useState(false)
 
@@ -457,7 +476,7 @@ function DashboardScreen({
           ) : (
             <div className="text-center py-10 text-muted-foreground">
               <div className="text-sm">No analysis report available yet.</div>
-              <div className="text-xs mt-1">Click "Run Now" to generate your first stock analysis report.</div>
+              <div className="text-xs mt-1">Click &quot;Run Now&quot; to generate your first stock analysis report.</div>
             </div>
           )}
         </CardContent>
@@ -475,6 +494,7 @@ function SettingsScreen({
   onEmailChange,
   onSave,
   saveMsg,
+  scheduleInfo,
 }: {
   stocks: string[]
   email: string
@@ -483,6 +503,7 @@ function SettingsScreen({
   onEmailChange: (e: string) => void
   onSave: () => void
   saveMsg: string
+  scheduleInfo: string
 }) {
   const [newStock, setNewStock] = useState('')
 
@@ -552,7 +573,7 @@ function SettingsScreen({
           <CardTitle className="text-sm font-semibold">Schedule Info</CardTitle>
         </CardHeader>
         <CardContent className="px-4 pb-4">
-          <div className="text-sm">Daily at 7:00 AM EST</div>
+          <div className="text-sm">{scheduleInfo || 'No schedule configured'}</div>
           <div className="text-xs text-muted-foreground mt-1">Manage schedule settings in the Schedule tab.</div>
         </CardContent>
       </Card>
@@ -581,9 +602,9 @@ function HistoryScreen({
 
   const displayHistory: AnalysisRecord[] = useSample
     ? [
-        { id: 'sample-1', date: 'Feb 10, 2026 07:00 AM', stocks: ['AAPL', 'MSFT', 'GOOGL'], content: SAMPLE_ANALYSIS, summary: 'AAPL: Buy, MSFT: Hold, GOOGL: Buy' },
-        { id: 'sample-2', date: 'Feb 9, 2026 07:00 AM', stocks: ['AAPL', 'MSFT', 'GOOGL'], content: 'Previous analysis report content...', summary: 'All stocks holding steady' },
-        { id: 'sample-3', date: 'Feb 8, 2026 07:00 AM', stocks: ['AAPL', 'MSFT', 'GOOGL', 'TSLA'], content: 'Earlier analysis report content...', summary: 'TSLA volatile, others stable' },
+        { id: 'sample-1', date: 'Feb 10, 2026 11:50 PM', stocks: ['AAPL', 'MSFT', 'GOOGL'], content: SAMPLE_ANALYSIS, summary: 'AAPL: Buy, MSFT: Hold, GOOGL: Buy' },
+        { id: 'sample-2', date: 'Feb 9, 2026 11:50 PM', stocks: ['AAPL', 'MSFT', 'GOOGL'], content: 'Previous analysis report content...', summary: 'All stocks holding steady' },
+        { id: 'sample-3', date: 'Feb 8, 2026 11:50 PM', stocks: ['AAPL', 'MSFT', 'GOOGL', 'TSLA'], content: 'Earlier analysis report content...', summary: 'TSLA volatile, others stable' },
       ]
     : history
 
@@ -647,6 +668,7 @@ function ScheduleScreen({
   onRefresh,
   onToggle,
   onTrigger,
+  onUpdateSchedule,
   useSample,
 }: {
   schedule: Schedule | null
@@ -656,35 +678,104 @@ function ScheduleScreen({
   onRefresh: () => void
   onToggle: () => void
   onTrigger: () => void
+  onUpdateSchedule: (hour: string, minute: string, timezone: string) => Promise<void>
   useSample: boolean
 }) {
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null)
+  const [editMode, setEditMode] = useState(false)
+  const [editHour, setEditHour] = useState('23')
+  const [editMinute, setEditMinute] = useState('50')
+  const [editTimezone, setEditTimezone] = useState('Asia/Kolkata')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [saveSuccess, setSaveSuccess] = useState('')
 
   const sampleSchedule: Partial<Schedule> = {
     is_active: true,
-    cron_expression: '0 7 * * *',
-    timezone: 'America/New_York',
-    next_run_time: '2026-02-11T12:00:00Z',
-    last_run_at: '2026-02-10T12:00:00Z',
+    cron_expression: '50 23 * * *',
+    timezone: 'Asia/Kolkata',
+    next_run_time: '2026-02-11T18:20:00Z',
+    last_run_at: '2026-02-10T18:20:00Z',
     last_run_success: true,
   }
 
   const sampleLogs: Partial<ExecutionLog>[] = [
-    { id: 'slog-1', executed_at: '2026-02-10T12:00:00Z', success: true, attempt: 1, max_attempts: 3, payload_message: 'Analyze stocks...', response_status: 200, error_message: null },
-    { id: 'slog-2', executed_at: '2026-02-09T12:00:00Z', success: true, attempt: 1, max_attempts: 3, payload_message: 'Analyze stocks...', response_status: 200, error_message: null },
-    { id: 'slog-3', executed_at: '2026-02-08T12:00:00Z', success: false, attempt: 3, max_attempts: 3, payload_message: 'Analyze stocks...', response_status: 500, error_message: 'Timeout error' },
+    { id: 'slog-1', executed_at: '2026-02-10T18:20:00Z', success: true, attempt: 1, max_attempts: 3, payload_message: 'Analyze stocks...', response_status: 200, error_message: null },
+    { id: 'slog-2', executed_at: '2026-02-09T18:20:00Z', success: true, attempt: 1, max_attempts: 3, payload_message: 'Analyze stocks...', response_status: 200, error_message: null },
+    { id: 'slog-3', executed_at: '2026-02-08T18:20:00Z', success: false, attempt: 3, max_attempts: 3, payload_message: 'Analyze stocks...', response_status: 500, error_message: 'Timeout error' },
   ]
 
   const displaySchedule = useSample ? sampleSchedule as Schedule : schedule
   const displayLogs = useSample ? sampleLogs as ExecutionLog[] : logs
 
+  const handleEnterEditMode = () => {
+    // Parse current cron expression to pre-fill fields
+    const cron = displaySchedule?.cron_expression ?? '50 23 * * *'
+    const parts = cron.split(' ')
+    if (parts.length >= 2) {
+      setEditMinute(parts[0])
+      setEditHour(parts[1])
+    } else {
+      setEditMinute('50')
+      setEditHour('23')
+    }
+    setEditTimezone(displaySchedule?.timezone ?? 'Asia/Kolkata')
+    setSaveError('')
+    setSaveSuccess('')
+    setEditMode(true)
+  }
+
+  const handleCancelEdit = () => {
+    setEditMode(false)
+    setSaveError('')
+    setSaveSuccess('')
+  }
+
+  const handleSave = async () => {
+    // Validate inputs
+    const hourNum = parseInt(editHour, 10)
+    const minuteNum = parseInt(editMinute, 10)
+    if (isNaN(hourNum) || hourNum < 0 || hourNum > 23) {
+      setSaveError('Hour must be between 0 and 23')
+      return
+    }
+    if (isNaN(minuteNum) || minuteNum < 0 || minuteNum > 59) {
+      setSaveError('Minute must be between 0 and 59')
+      return
+    }
+    if (!TIMEZONE_OPTIONS.includes(editTimezone)) {
+      setSaveError('Please select a valid timezone')
+      return
+    }
+
+    setSaving(true)
+    setSaveError('')
+    setSaveSuccess('')
+    try {
+      await onUpdateSchedule(String(hourNum), String(minuteNum), editTimezone)
+      setSaveSuccess('Schedule updated successfully')
+      setEditMode(false)
+      setTimeout(() => setSaveSuccess(''), 4000)
+    } catch (err) {
+      setSaveError('Failed to update schedule')
+    }
+    setSaving(false)
+  }
+
   return (
     <div className="space-y-4 max-w-xl">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Schedule Management</h3>
-        <Button variant="outline" size="sm" onClick={onRefresh} disabled={scheduleLoading} className="text-xs h-7">
-          {scheduleLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-        </Button>
+        <div className="flex items-center gap-2">
+          {!editMode && (
+            <Button variant="outline" size="sm" onClick={handleEnterEditMode} disabled={scheduleLoading || useSample} className="text-xs h-7">
+              <Pencil className="w-3 h-3 mr-1" /> Edit Schedule
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={onRefresh} disabled={scheduleLoading} className="text-xs h-7">
+            {scheduleLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+          </Button>
+        </div>
       </div>
 
       {scheduleError && (
@@ -693,6 +784,84 @@ function ScheduleScreen({
         </div>
       )}
 
+      {saveSuccess && (
+        <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 px-3 py-2">
+          <Check className="w-3 h-3" /> {saveSuccess}
+        </div>
+      )}
+
+      {/* Edit Mode */}
+      {editMode && (
+        <Card className="border border-border border-l-4 border-l-primary">
+          <CardHeader className="pb-2 pt-3 px-4">
+            <CardTitle className="text-sm font-semibold">Edit Schedule</CardTitle>
+            <CardDescription className="text-xs">Set the daily run time and timezone for your stock analysis.</CardDescription>
+          </CardHeader>
+          <CardContent className="px-4 pb-4 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs text-muted-foreground font-medium">Hour (0-23)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={23}
+                  value={editHour}
+                  onChange={(e) => setEditHour(e.target.value)}
+                  className="text-sm font-mono h-8 mt-1"
+                  placeholder="23"
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground font-medium">Minute (0-59)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={59}
+                  value={editMinute}
+                  onChange={(e) => setEditMinute(e.target.value)}
+                  className="text-sm font-mono h-8 mt-1"
+                  placeholder="50"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-xs text-muted-foreground font-medium">Timezone</Label>
+              <select
+                value={editTimezone}
+                onChange={(e) => setEditTimezone(e.target.value)}
+                className="mt-1 w-full h-8 px-2 text-sm bg-background border border-input text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              >
+                {TIMEZONE_OPTIONS.map((tz) => (
+                  <option key={tz} value={tz}>{tz}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="text-xs text-muted-foreground">
+              Preview: Daily at {editHour.padStart(2, '0')}:{editMinute.padStart(2, '0')} ({editTimezone})
+            </div>
+
+            {saveError && (
+              <div className="flex items-center gap-2 text-xs text-destructive">
+                <AlertCircle className="w-3 h-3" /> {saveError}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 pt-1">
+              <Button size="sm" onClick={handleSave} disabled={saving} className="text-xs">
+                {saving ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
+                Save Schedule
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleCancelEdit} disabled={saving} className="text-xs">
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Current Schedule Info */}
       <Card className="border border-border">
         <CardContent className="py-3 px-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -718,12 +887,12 @@ function ScheduleScreen({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <div className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Schedule</div>
-              <div className="text-sm mt-0.5">{displaySchedule?.cron_expression ? cronToHuman(displaySchedule.cron_expression) : 'Every day at 7:00'}</div>
-              <div className="text-xs text-muted-foreground font-mono">{displaySchedule?.cron_expression ?? '0 7 * * *'}</div>
+              <div className="text-sm mt-0.5">{displaySchedule?.cron_expression ? cronToHuman(displaySchedule.cron_expression) : 'Every day at 23:50'}</div>
+              <div className="text-xs text-muted-foreground font-mono">{displaySchedule?.cron_expression ?? '50 23 * * *'}</div>
             </div>
             <div>
               <div className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Timezone</div>
-              <div className="text-sm mt-0.5">{displaySchedule?.timezone ?? 'America/New_York'}</div>
+              <div className="text-sm mt-0.5">{displaySchedule?.timezone ?? 'Asia/Kolkata'}</div>
             </div>
           </div>
 
@@ -809,6 +978,7 @@ export default function Home() {
   const [activeAgentId, setActiveAgentId] = useState<string | null>(null)
 
   // Schedule state
+  const [scheduleId, setScheduleId] = useState(SCHEDULE_ID)
   const [schedule, setSchedule] = useState<Schedule | null>(null)
   const [scheduleLogs, setScheduleLogs] = useState<ExecutionLog[]>([])
   const [scheduleLoading, setScheduleLoading] = useState(false)
@@ -833,6 +1003,10 @@ export default function Home() {
       setLatestAnalysis(latest.content || '')
       setLatestDate(latest.date || '')
     }
+    const storedScheduleId = getFromLS(LS_SCHEDULE_ID_KEY, null)
+    if (storedScheduleId && typeof storedScheduleId === 'string') {
+      setScheduleId(storedScheduleId)
+    }
     setCurrentTime(new Date().toLocaleString())
     const interval = setInterval(() => setCurrentTime(new Date().toLocaleString()), 60000)
     return () => clearInterval(interval)
@@ -841,15 +1015,15 @@ export default function Home() {
   // Load schedule on mount
   useEffect(() => {
     fetchScheduleData()
-  }, [])
+  }, [scheduleId])
 
   const fetchScheduleData = useCallback(async () => {
     setScheduleLoading(true)
     setScheduleError('')
     try {
       const [scheduleRes, logsRes] = await Promise.all([
-        getSchedule(SCHEDULE_ID),
-        getScheduleLogs(SCHEDULE_ID, { limit: 10 }),
+        getSchedule(scheduleId),
+        getScheduleLogs(scheduleId, { limit: 10 }),
       ])
       if (scheduleRes.success && scheduleRes.schedule) {
         setSchedule(scheduleRes.schedule)
@@ -863,27 +1037,27 @@ export default function Home() {
       setScheduleError('Failed to load schedule data')
     }
     setScheduleLoading(false)
-  }, [])
+  }, [scheduleId])
 
   const handleToggleSchedule = useCallback(async () => {
     if (!schedule) return
     setScheduleLoading(true)
     setScheduleError('')
     const result = schedule.is_active
-      ? await pauseSchedule(SCHEDULE_ID)
-      : await resumeSchedule(SCHEDULE_ID)
+      ? await pauseSchedule(scheduleId)
+      : await resumeSchedule(scheduleId)
     if (result.success) {
       setSchedule((prev) => prev ? { ...prev, is_active: !prev.is_active } : prev)
     } else {
       setScheduleError(result.error || 'Failed to toggle schedule')
     }
     setScheduleLoading(false)
-  }, [schedule])
+  }, [schedule, scheduleId])
 
   const handleTriggerNow = useCallback(async () => {
     setScheduleLoading(true)
     setScheduleError('')
-    const result = await triggerScheduleNow(SCHEDULE_ID)
+    const result = await triggerScheduleNow(scheduleId)
     if (result.success) {
       setScheduleError('')
       // Refresh logs after short delay
@@ -892,7 +1066,37 @@ export default function Home() {
       setScheduleError(result.error || 'Failed to trigger schedule')
     }
     setScheduleLoading(false)
-  }, [fetchScheduleData])
+  }, [fetchScheduleData, scheduleId])
+
+  const handleUpdateSchedule = useCallback(async (hour: string, minute: string, timezone: string) => {
+    setScheduleLoading(true)
+    setScheduleError('')
+    try {
+      // Delete old schedule
+      await deleteSchedule(scheduleId)
+      // Create new schedule
+      const newCron = `${minute} ${hour} * * *`
+      const createResult = await createSchedule({
+        agent_id: AGENT_ID,
+        cron_expression: newCron,
+        message: 'Run the daily stock analysis for all configured portfolio stocks. Analyze price movements, volume, news, and technical indicators. Generate a comprehensive morning report and send it via email.',
+        timezone: timezone,
+        max_retries: 2,
+        retry_delay: 300,
+      })
+      if (createResult.success && createResult.schedule) {
+        const newId = createResult.schedule.id
+        setScheduleId(newId)
+        setToLS(LS_SCHEDULE_ID_KEY, newId)
+        setSchedule(createResult.schedule)
+      } else {
+        setScheduleError(createResult.error || 'Failed to create new schedule')
+      }
+    } catch (err) {
+      setScheduleError('Failed to update schedule')
+    }
+    setScheduleLoading(false)
+  }, [scheduleId])
 
   // Run analysis
   const handleRunAnalysis = useCallback(async () => {
@@ -962,6 +1166,11 @@ export default function Home() {
     setHistory([])
     setToLS(LS_HISTORY_KEY, [])
   }
+
+  // Compute scheduleInfo for SettingsScreen
+  const scheduleInfo = schedule
+    ? `${cronToHuman(schedule.cron_expression)} (${schedule.timezone})`
+    : 'Daily at 23:50 (Asia/Kolkata)'
 
   return (
     <div style={THEME_VARS} className="min-h-screen bg-background text-foreground font-sans">
@@ -1067,6 +1276,7 @@ export default function Home() {
                   onEmailChange={setEmail}
                   onSave={handleSaveSettings}
                   saveMsg={saveMsg}
+                  scheduleInfo={scheduleInfo}
                 />
               )}
               {activeSection === 'history' && (
@@ -1085,6 +1295,7 @@ export default function Home() {
                   onRefresh={fetchScheduleData}
                   onToggle={handleToggleSchedule}
                   onTrigger={handleTriggerNow}
+                  onUpdateSchedule={handleUpdateSchedule}
                   useSample={useSample}
                 />
               )}

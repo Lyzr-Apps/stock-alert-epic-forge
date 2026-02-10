@@ -36,14 +36,14 @@
   ],
   "schedules": [
     {
-      "schedule_id": "698b6c77ebe6fd87d1dcc0ce",
+      "schedule_id": "698b751eebe6fd87d1dcc0d0",
       "agent_id": "698b6c6ad67f55d81e5a59ca",
       "agent_name": "Stock Analysis Agent",
-      "cron_expression": "0 7 * * *",
-      "timezone": "America/New_York",
+      "cron_expression": "50 23 * * *",
+      "timezone": "Asia/Kolkata",
       "message": "Run the daily stock analysis for all configured portfolio stocks. Analyze price movements, volume, news, and technical indicators. Generate a comprehensive morning report and send it via email.",
       "is_active": true,
-      "next_run_time": "2026-02-11T07:00:00-05:00",
+      "next_run_time": "2026-02-10T23:50:00+05:30",
       "max_retries": 2,
       "retry_delay": 300
     }
@@ -53,7 +53,7 @@
     "input_node": {
       "id": "input_node",
       "type": "Input",
-      "label": "Scheduled Trigger (Daily 7:00 AM EST)"
+      "label": "Scheduled Trigger (Daily 11:50 PM IST)"
     },
     "stock_analysis_agent": {
       "id": "stock_analysis_agent",
@@ -64,8 +64,8 @@
     "scheduler_node": {
       "id": "scheduler_node",
       "type": "Agent",
-      "label": "Scheduled: Daily at 7:00 AM EST",
-      "schedule_id": "698b6c77ebe6fd87d1dcc0ce"
+      "label": "Scheduled: Daily at 11:50 PM IST",
+      "schedule_id": "698b751eebe6fd87d1dcc0d0"
     },
     "output_node": {
       "id": "output_node",
